@@ -1,0 +1,11 @@
+{
+  "name": "pmpml-realtime-tracker",
+  "version": "1.0.0",
+  "description": "PMPML Real-Time Bus Tracking System (1s interval) - Web Prototype & Shared API",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "start:backend": "npm --prefix backend start",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build"
+  }
+}

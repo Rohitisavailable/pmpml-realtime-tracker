@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PMPML Live — 1s Real-Time Bus Tracker (Pune)</title>
+  </head>
+  <body>
+    <div id="app">
+      <aside class="sidebar">
+        <header class="brand">
+          <div class="brand-row">
+            <div class="logo-badge">PMPML</div>
+            <div>
+              <h1>Pune Bus Live</h1>
+              <p class="subtitle">1s Pinpoint Telemetry Prototype</p>
+            </div>
+          </div>
+          <div class="live-status" id="wsStatus">
+            <span class="pulse-dot"></span>
+            <span id="wsStatusText">Connecting…</span>
+          </div>
+        </header>
+
+        <div class="search-box">
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Search route (e.g. 100, Katraj, Hinjewadi)…"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="stats-strip">
+          <div class="stat">
+            <span class="stat-val" id="statRoutes">–</span>
+            <span class="stat-lbl">Routes</span>
+          </div>
+          <div class="stat">
+            <span class="stat-val" id="statBuses">–</span>
+            <span class="stat-lbl">Live Buses</span>
+          </div>
+          <div class="stat">
+            <span class="stat-val" id="statTick">1.0s</span>
+            <span class="stat-lbl">Interval</span>
+          </div>
+        </div>
+
+        <div class="route-list-header">
+          <span>Routes &amp; Corridors</span>
+          <button id="showAllBtn" class="ghost-btn" title="Show all routes on map">Show All</button>
+        </div>
+        <div class="route-list" id="routeList"></div>
+      </aside>
+
+      <main class="map-stage">
+        <div id="map"></div>
+
+        <div class="map-hud" id="mapHud">
+          <span id="hudClock">--:--:--</span>
+          <span class="sep">•</span>
+          <span id="hudLastTick">Waiting for 1s stream…</span>
+        </div>
+
+        <section class="drawer hidden" id="detailDrawer">
+          <div class="drawer-header">
+            <div class="drawer-title-group">
+              <span class="route-pill" id="drawerRouteBadge">–</span>
+              <div>
+                <h2 id="drawerRouteTitle">Route Details</h2>
+                <p id="drawerRouteMeta" class="muted"></p>
+              </div>
+            </div>
+            <button id="closeDrawerBtn" class="icon-btn" aria-label="Close drawer">✕</button>
+          </div>
+
+          <div class="drawer-tabs">
+            <button class="tab-btn active" data-tab="live">Live Buses (1s)</button>
+            <button class="tab-btn" data-tab="timetable">Timetable &amp; Stops</button>
+          </div>
+
+          <div class="drawer-body">
+            <div id="tabLive" class="tab-panel active"></div>
+            <div id="tabTimetable" class="tab-panel"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
