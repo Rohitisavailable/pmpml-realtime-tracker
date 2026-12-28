@@ -45,21 +45,54 @@ setInterval(() => {
   hudClockEl.textContent = new Date().toLocaleTimeString('en-IN', { hour12: false });
 }, 1000);
 
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, val] of Object.entries(props)) {
+    if (key === 'className') node.className = val;
+    else if (key === 'style' && typeof val === 'object') Object.assign(node.style, val);
+    else if (key === 'dataset' && typeof val === 'object') Object.assign(node.dataset, val);
+    else if (key.startsWith('on') && typeof val === 'function') node.addEventListener(key.slice(2).toLowerCase(), val);
+    else node.setAttribute(key, String(val));
+  }
+  for (const child of children) {
+    if (child == null) continue;
+    node.append(typeof child === 'string' || typeof child === 'number' ? document.createTextNode(String(child)) : child);
+  }
+  return node;
+}
+
 function createBusIcon(bus, isDimmed) {
-  const opacity = isDimmed ? 0.35 : 1;
-  const html = `
-    <div class="bus-marker-wrap" style="opacity:${opacity}">
-      <div class="bus-arrow" style="background:${bus.routeColor}; transform: rotate(${bus.bearing}deg);">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <path d="M12 2L19 20L12 16L5 20L12 2Z" fill="#ffffff"/>
-        </svg>
-      </div>
-      <span class="bus-label">${bus.routeShortName}</span>
-    </div>
-  `;
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  const path = document.createElementNS(svgNS, 'path');
+  path.setAttribute('d', 'M12 2L19 20L12 16L5 20L12 2Z');
+  path.setAttribute('fill', '#ffffff');
+  svg.appendChild(path);
+
+  const wrap = el(
+    'div',
+    { className: 'bus-marker-wrap', style: { opacity: String(isDimmed ? 0.35 : 1) } },
+    el(
+      'div',
+      {
+        className: 'bus-arrow',
+        style: {
+          background: bus.routeColor,
+          transform: `rotate(${Number(bus.bearing) || 0}deg)`
+        }
+      },
+      svg
+    ),
+    el('span', { className: 'bus-label' }, bus.routeShortName)
+  );
+
   return L.divIcon({
     className: 'pmpml-bus-icon',
-    html,
+    html: wrap,
     iconSize: [38, 44],
     iconAnchor: [19, 22]
   });
@@ -73,18 +106,20 @@ function formatEta(seconds) {
 }
 
 function renderBusPopup(bus) {
-  return `
-    <div style="min-width:200px;font-family:Inter,sans-serif;font-size:12px;line-height:1.5">
-      <div style="font-weight:700;font-size:13px;margin-bottom:4px">
-        Route ${bus.routeShortName} • ${bus.fleetNumber}
-      </div>
-      <div><strong>Direction:</strong> ${bus.direction} (${bus.routeLongName})</div>
-      <div><strong>Pinpoint:</strong> ${bus.lat.toFixed(6)}, ${bus.lng.toFixed(6)}</div>
-      <div><strong>Speed:</strong> ${bus.speedKmph} km/h • <strong>Bearing:</strong> ${bus.bearing}°</div>
-      <div><strong>Next Stop:</strong> ${bus.nextStopName} (${formatEta(bus.etaSeconds)})</div>
-      <div><strong>Occupancy:</strong> ${bus.occupancy}</div>
-    </div>
-  `;
+  return el(
+    'div',
+    { style: { minWidth: '200px', fontFamily: 'Inter,sans-serif', fontSize: '12px', lineHeight: '1.5' } },
+    el(
+      'div',
+      { style: { fontWeight: '700', fontSize: '13px', marginBottom: '4px' } },
+      `Route ${bus.routeShortName} • ${bus.fleetNumber}`
+    ),
+    el('div', {}, el('strong', {}, 'Direction: '), `${bus.direction} (${bus.routeLongName})`),
+    el('div', {}, el('strong', {}, 'Pinpoint: '), `${bus.lat.toFixed(6)}, ${bus.lng.toFixed(6)}`),
+    el('div', {}, el('strong', {}, 'Speed: '), `${bus.speedKmph} km/h • `, el('strong', {}, 'Bearing: '), `${bus.bearing}°`),
+    el('div', {}, el('strong', {}, 'Next Stop: '), `${bus.nextStopName} (${formatEta(bus.etaSeconds)})`),
+    el('div', {}, el('strong', {}, 'Occupancy: '), bus.occupancy)
+  );
 }
 
 function updateBusMarkers(buses) {
@@ -152,6 +187,13 @@ function renderRoutesMap() {
     : stops;
 
   for (const stop of activeStops) {
+    const popupEl = el(
+      'div',
+      {},
+      el('strong', {}, stop.name),
+      document.createElement('br'),
+      el('span', { style: { color: '#64748b' } }, stop.area)
+    );
     L.circleMarker([stop.lat, stop.lng], {
       radius: selectedRouteId ? 6 : 4,
       color: '#ffffff',
@@ -159,7 +201,7 @@ function renderRoutesMap() {
       fillColor: '#0ea5e9',
       fillOpacity: 0.95
     })
-      .bindPopup(`<strong>${stop.name}</strong><br/><span style="color:#64748b">${stop.area}</span>`)
+      .bindPopup(popupEl)
       .addTo(stopLayerGroup);
   }
 }
@@ -177,67 +219,72 @@ function renderRouteList() {
     );
   });
 
-  routeListEl.innerHTML = filtered
-    .map((r) => {
-      const activeCount = latestBuses.filter((b) => b.routeId === r.id).length || r.activeBusCount;
-      const activeClass = selectedRouteId === r.id ? 'active' : '';
-      return `
-        <div class="route-card ${activeClass}" data-route-id="${r.id}">
-          <div class="route-num" style="background:${r.color}">${r.shortName}</div>
-          <div class="route-info">
-            <div class="route-name">${r.longName}</div>
-            <div class="route-meta">
-              <span class="tag">${r.type}</span>
-              <span>Every ${r.frequencyMin}m</span>
-              <span>• ${activeCount} live</span>
-            </div>
-          </div>
-        </div>
-      `;
-    })
-    .join('');
-
-  routeListEl.querySelectorAll('.route-card').forEach((card) => {
-    card.addEventListener('click', () => selectRoute(card.dataset.routeId));
+  const cards = filtered.map((r) => {
+    const activeCount = latestBuses.filter((b) => b.routeId === r.id).length || r.activeBusCount;
+    const activeClass = selectedRouteId === r.id ? ' active' : '';
+    return el(
+      'div',
+      {
+        className: `route-card${activeClass}`,
+        dataset: { routeId: r.id },
+        onClick: () => selectRoute(r.id)
+      },
+      el('div', { className: 'route-num', style: { background: r.color } }, r.shortName),
+      el(
+        'div',
+        { className: 'route-info' },
+        el('div', { className: 'route-name' }, r.longName),
+        el(
+          'div',
+          { className: 'route-meta' },
+          el('span', { className: 'tag' }, r.type),
+          el('span', {}, `Every ${r.frequencyMin}m`),
+          el('span', {}, `• ${activeCount} live`)
+        )
+      )
+    );
   });
+
+  routeListEl.replaceChildren(...cards);
 }
 
 function renderLiveBusesTab() {
   const buses = latestBuses.filter((b) => b.routeId === selectedRouteId);
   if (buses.length === 0) {
-    tabLiveEl.innerHTML = '<p class="muted">No active buses on this route right now.</p>';
+    tabLiveEl.replaceChildren(el('p', { className: 'muted' }, 'No active buses on this route right now.'));
     return;
   }
 
-  tabLiveEl.innerHTML = buses
-    .map(
-      (b) => `
-      <div class="bus-telemetry-card" data-bus-id="${b.busId}">
-        <div class="bus-card-top">
-          <span class="bus-plate">${b.fleetNumber}</span>
-          <span class="bus-dir">${b.direction} • ${b.speedKmph} km/h</span>
-        </div>
-        <div class="bus-metrics">
-          <div>Next: <strong>${b.nextStopName}</strong></div>
-          <div>ETA: <strong>${formatEta(b.etaSeconds)}</strong></div>
-          <div>Lat/Lng: <strong>${b.lat.toFixed(5)}, ${b.lng.toFixed(5)}</strong></div>
-          <div>Load: <strong>${b.occupancy}</strong> (${b.progressPct}%)</div>
-        </div>
-      </div>
-    `
+  const cards = buses.map((b) =>
+    el(
+      'div',
+      {
+        className: 'bus-telemetry-card',
+        dataset: { busId: b.busId },
+        onClick: () => {
+          map.panTo([b.lat, b.lng], { animate: true });
+          const marker = busMarkers.get(b.busId);
+          if (marker) marker.openPopup();
+        }
+      },
+      el(
+        'div',
+        { className: 'bus-card-top' },
+        el('span', { className: 'bus-plate' }, b.fleetNumber),
+        el('span', { className: 'bus-dir' }, `${b.direction} • ${b.speedKmph} km/h`)
+      ),
+      el(
+        'div',
+        { className: 'bus-metrics' },
+        el('div', {}, 'Next: ', el('strong', {}, b.nextStopName)),
+        el('div', {}, 'ETA: ', el('strong', {}, formatEta(b.etaSeconds))),
+        el('div', {}, 'Lat/Lng: ', el('strong', {}, `${b.lat.toFixed(5)}, ${b.lng.toFixed(5)}`)),
+        el('div', {}, 'Load: ', el('strong', {}, b.occupancy), ` (${b.progressPct}%)`)
+      )
     )
-    .join('');
+  );
 
-  tabLiveEl.querySelectorAll('.bus-telemetry-card').forEach((card) => {
-    card.addEventListener('click', () => {
-      const bus = latestBuses.find((b) => b.busId === card.dataset.busId);
-      if (bus) {
-        map.panTo([bus.lat, bus.lng], { animate: true });
-        const marker = busMarkers.get(bus.busId);
-        if (marker) marker.openPopup();
-      }
-    });
-  });
+  tabLiveEl.replaceChildren(...cards);
 }
 
 async function renderTimetableTab(route) {
@@ -248,9 +295,9 @@ async function renderTimetableTab(route) {
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
 
-  const stopChips = (timetableDir === 'UP' ? route.stops : [...route.stops].reverse())
-    .map((s) => `<span class="stop-chip">${s.name}</span>`)
-    .join('');
+  const stopChips = (timetableDir === 'UP' ? route.stops : [...route.stops].reverse()).map((s) =>
+    el('span', { className: 'stop-chip' }, s.name)
+  );
 
   const upcomingTrips = trips
     .filter((t) => {
@@ -261,48 +308,59 @@ async function renderTimetableTab(route) {
 
   const displayTrips = upcomingTrips.length > 0 ? upcomingTrips : trips.slice(0, 12);
 
-  tabTimetableEl.innerHTML = `
-    <div class="dir-toggle">
-      <button class="dir-btn ${timetableDir === 'UP' ? 'active' : ''}" data-dir="UP">
-        UP → ${route.stops[route.stops.length - 1].name}
-      </button>
-      <button class="dir-btn ${timetableDir === 'DN' ? 'active' : ''}" data-dir="DN">
-        DN → ${route.stops[0].name}
-      </button>
-    </div>
-    <div class="stop-chip-list">${stopChips}</div>
-    <table class="timetable-table">
-      <thead>
-        <tr>
-          <th>Trip</th>
-          <th>Departs</th>
-          <th>Arrives</th>
-          <th>Headsign</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${displayTrips
-          .map(
-            (t) => `
-          <tr class="trip-row upcoming">
-            <td>${t.tripId}</td>
-            <td><strong>${t.departureTime}</strong></td>
-            <td>${t.arrivalTime}</td>
-            <td>${t.headsign}</td>
-          </tr>
-        `
-          )
-          .join('')}
-      </tbody>
-    </table>
-  `;
+  const dirToggle = el(
+    'div',
+    { className: 'dir-toggle' },
+    el(
+      'button',
+      {
+        className: `dir-btn${timetableDir === 'UP' ? ' active' : ''}`,
+        onClick: () => {
+          timetableDir = 'UP';
+          renderTimetableTab(route);
+        }
+      },
+      `UP → ${route.stops[route.stops.length - 1].name}`
+    ),
+    el(
+      'button',
+      {
+        className: `dir-btn${timetableDir === 'DN' ? ' active' : ''}`,
+        onClick: () => {
+          timetableDir = 'DN';
+          renderTimetableTab(route);
+        }
+      },
+      `DN → ${route.stops[0].name}`
+    )
+  );
 
-  tabTimetableEl.querySelectorAll('.dir-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      timetableDir = btn.dataset.dir;
-      renderTimetableTab(route);
-    });
-  });
+  const chipList = el('div', { className: 'stop-chip-list' }, ...stopChips);
+  const table = el(
+    'table',
+    { className: 'timetable-table' },
+    el(
+      'thead',
+      {},
+      el('tr', {}, el('th', {}, 'Trip'), el('th', {}, 'Departs'), el('th', {}, 'Arrives'), el('th', {}, 'Headsign'))
+    ),
+    el(
+      'tbody',
+      {},
+      ...displayTrips.map((t) =>
+        el(
+          'tr',
+          { className: 'trip-row upcoming' },
+          el('td', {}, t.tripId),
+          el('td', {}, el('strong', {}, t.departureTime)),
+          el('td', {}, t.arrivalTime),
+          el('td', {}, t.headsign)
+        )
+      )
+    )
+  );
+
+  tabTimetableEl.replaceChildren(dirToggle, chipList, table);
 }
 
 function selectRoute(routeId, fitBounds = true) {
