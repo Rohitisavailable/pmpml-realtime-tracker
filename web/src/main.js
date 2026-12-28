@@ -317,7 +317,7 @@ async function renderTimetableTab(route) {
         className: `dir-btn${timetableDir === 'UP' ? ' active' : ''}`,
         onClick: () => {
           timetableDir = 'UP';
-          renderTimetableTab(route);
+          renderTimetableTab(route).catch(console.error);
         }
       },
       `UP → ${route.stops[route.stops.length - 1].name}`
@@ -328,7 +328,7 @@ async function renderTimetableTab(route) {
         className: `dir-btn${timetableDir === 'DN' ? ' active' : ''}`,
         onClick: () => {
           timetableDir = 'DN';
-          renderTimetableTab(route);
+          renderTimetableTab(route).catch(console.error);
         }
       },
       `DN → ${route.stops[0].name}`
